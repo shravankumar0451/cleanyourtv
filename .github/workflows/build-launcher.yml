@@ -1,0 +1,33 @@
+# Builds the CleanYourTV launcher for a Sony BRAVIA (Google TV) in YOUR OWN fork, on GitHub's servers.
+# Put this file at .github/workflows/build-launcher.yml in your fork, then Actions > Build launcher > Run workflow.
+# When it finishes, download "launcher-apk" from the run page. Nothing here touches the original repo.
+name: Build launcher
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Set Sony BRAVIA values
+        run: |
+          f=launcher/app/src/main/res/values/config.xml
+          sed -i 's|\(name="live_tv_package"[^>]*>\)[^<]*<|\1com.sony.dtv.tvx<|' $f
+          sed -i 's|\(name="stock_home_redirect"[^>]*>\)[^<]*<|\1com.google.android.apps.tv.launcherx<|' $f
+          grep -n -E 'name="(live_tv_package|stock_home_redirect)"' $f
+      - name: Build release APK
+        working-directory: launcher
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-apk
+          path: launcher/app/build/outputs/apk/release/app-release.apk
